@@ -29,10 +29,6 @@ namespace Enhance.Logic.Services
         }
 
         const string wiaFormatBMP = "{B96B3CAB-0728-11D3-9D7B-0000F81EF32E}";
-        const string wiaFormatPNG = "{B96B3CAF-0728-11D3-9D7B-0000F81EF32E}";
-        const string wiaFormatGIF = "{B96B3CB0-0728-11D3-9D7B-0000F81EF32E}";
-        const string wiaFormatJPEG = "{B96B3CAE-0728-11D3-9D7B-0000F81EF32E}";
-        const string wiaFormatTIFF = "{B96B3CB1-0728-11D3-9D7B-0000F81EF32E}";
 
         public Image Scan(DeviceInfo device)
         {
@@ -58,13 +54,19 @@ namespace Enhance.Logic.Services
 
             var image = (ImageFile)wiaCommonDialog.ShowTransfer(item, wiaFormatBMP, false);
 
+            // Load image into memory and delete temp file to avoid file handle leaks
             string fileName = Path.GetTempFileName();
             File.Delete(fileName);
             image.SaveFile(fileName);
             image = null;
 
-            // add file to output list
-            return Image.FromFile(fileName);
+            Image result;
+            using (var fileImage = Image.FromFile(fileName))
+            {
+                result = new Bitmap(fileImage);
+            }
+            File.Delete(fileName);
+            return result;
         }
 
         private void SetupPageSize(WIA.Item item, PageSize pageSize, ColorDepth colorDepth, Resolution resolution, Orientation orientation, bool setSize)

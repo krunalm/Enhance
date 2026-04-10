@@ -1,12 +1,9 @@
-﻿using System;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Drawing;
-using System.Drawing.Imaging;
-using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media.Imaging;
 using Enhance.Logic.Models;
 using Enhance.Logic.Services.Interfaces;
 using Enhance.Models;
@@ -42,52 +39,64 @@ namespace Enhance.Features
 
         public EnhanceImage Image { get; set; }
 
+        public bool IsScanning { get; set; }
 
         public ICommand BackHomeCommand { get; private set; }
 
         public ICommand ScanCommand { get; private set; }
         public ICommand PreviewCommand { get; private set; }
-        public ICommand CopyCommand { get; private set; }
         public ICommand ManageCommand { get; private set; }
 
         public Resolution Resolution { get; set; }
-        public ObservableCollection<Resolution> ResolutionsList { get; set; } 
+        public ObservableCollection<Resolution> ResolutionsList { get; set; }
 
         private void FetchScanners()
         {
             Scanners = new ObservableCollection<Scanner>(scannerService.GetScanners());
         }
 
+        private void SetImage(Image scannedImage)
+        {
+            var old = Image;
+            Image = new EnhanceImage { Bitmap = new Bitmap(scannedImage) };
+            if (old != null) old.Dispose();
+        }
+
         public void Scan()
         {
-            if (SelectedScanner == null) return;
+            if (SelectedScanner == null || IsScanning) return;
 
-            try
-            {
-                var image = scannerService.Scan(SelectedScanner.Device, ColorDepths.BlackAndWhite, Resolution);
+            IsScanning = true;
+            var device = SelectedScanner.Device;
+            var resolution = Resolution;
 
-                Image = new EnhanceImage { Bitmap = new Bitmap(image) };
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message);
-            }
+            Task.Factory.StartNew(() => scannerService.Scan(device, ColorDepths.BlackAndWhite, resolution))
+                .ContinueWith(task =>
+                {
+                    IsScanning = false;
+                    if (task.IsFaulted)
+                        MessageBox.Show(task.Exception.InnerException.Message);
+                    else
+                        SetImage(task.Result);
+                }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         public void Preview()
         {
-            if (SelectedScanner == null) return;
+            if (SelectedScanner == null || IsScanning) return;
 
-            try
-            {
-                var image = scannerService.Scan(SelectedScanner.Device, ColorDepths.BlackAndWhite, Resolutions.R50);
+            IsScanning = true;
+            var device = SelectedScanner.Device;
 
-                Image = new EnhanceImage { Bitmap = new Bitmap(image) };
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(ex.Message);
-            }
+            Task.Factory.StartNew(() => scannerService.Scan(device, ColorDepths.BlackAndWhite, Resolutions.R50))
+                .ContinueWith(task =>
+                {
+                    IsScanning = false;
+                    if (task.IsFaulted)
+                        MessageBox.Show(task.Exception.InnerException.Message);
+                    else
+                        SetImage(task.Result);
+                }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         private void ManageImage()

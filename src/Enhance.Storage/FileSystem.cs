@@ -1,9 +1,7 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
-using System.Linq;
-using System.Text;
+using System.Security;
 
 namespace Enhance.Storage
 {
@@ -20,7 +18,15 @@ namespace Enhance.Storage
             {
                 return new DirectoryInfo(path).GetDirectories();
             }
-            catch
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+            catch (SecurityException)
             {
                 return null;
             }
@@ -28,7 +34,22 @@ namespace Enhance.Storage
 
         public static FileInfo[] GetFiles(string path)
         {
-            return new DirectoryInfo(path).GetFiles();
+            try
+            {
+                return new DirectoryInfo(path).GetFiles();
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+            catch (SecurityException)
+            {
+                return null;
+            }
         }
 
         public static void Save(Bitmap image, string filename)
