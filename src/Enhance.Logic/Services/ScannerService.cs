@@ -58,13 +58,19 @@ namespace Enhance.Logic.Services
 
             var image = (ImageFile)wiaCommonDialog.ShowTransfer(item, wiaFormatBMP, false);
 
+            // Load image into memory and delete temp file to avoid file handle leaks
             string fileName = Path.GetTempFileName();
             File.Delete(fileName);
             image.SaveFile(fileName);
             image = null;
 
-            // add file to output list
-            return Image.FromFile(fileName);
+            Image result;
+            using (var fileImage = Image.FromFile(fileName))
+            {
+                result = new Bitmap(fileImage);
+            }
+            File.Delete(fileName);
+            return result;
         }
 
         private void SetupPageSize(WIA.Item item, PageSize pageSize, ColorDepth colorDepth, Resolution resolution, Orientation orientation, bool setSize)

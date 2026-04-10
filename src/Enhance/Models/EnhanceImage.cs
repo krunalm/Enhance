@@ -1,10 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Drawing;
+﻿using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Linq;
-using System.Text;
 using System.Windows.Media.Imaging;
 using Phoenix;
 
@@ -21,18 +17,18 @@ namespace Enhance.Models
         {
             if (bitmap == null) return null;
 
-            string fileName = Path.GetTempFileName();
-
-            bitmap.Save(fileName, ImageFormat.Bmp);
-
             var bitmapImage = new BitmapImage();
+            // Use MemoryStream to avoid temp file leaks and FileStream disposal issues
+            using (var ms = new MemoryStream())
+            {
+                bitmap.Save(ms, ImageFormat.Bmp);
+                ms.Position = 0;
 
-            bitmapImage.BeginInit();
-            bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
-            bitmapImage.StreamSource = new FileStream(fileName, FileMode.Open, FileAccess.Read);
-            bitmapImage.EndInit();
-            bitmapImage.StreamSource.Close();
-            File.Delete(fileName);
+                bitmapImage.BeginInit();
+                bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
+                bitmapImage.StreamSource = ms;
+                bitmapImage.EndInit();
+            }
 
             return bitmapImage;
         }

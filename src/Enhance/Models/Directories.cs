@@ -1,8 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using Enhance.Storage;
 using Phoenix;
 
@@ -13,12 +11,12 @@ namespace Enhance.Models
         public Root()
         {
             Drives = new List<Drive>();
-            
+
             var drives = FileSystem.GetDrives();
 
-            foreach(var drive in drives.Where(x=>x.DriveType != System.IO.DriveType.Network))
+            foreach(var drive in drives.Where(x=>x.DriveType != DriveType.Network))
             {
-                Drives.Add(new Drive(drive));    
+                Drives.Add(new Drive(drive));
             }
         }
         public string Name { get { return "My Computer"; } }
@@ -31,23 +29,32 @@ namespace Enhance.Models
         {
             Name = drive.Name;
             Path = drive.RootDirectory.FullName;
-
-            Directories = new List<Directory>();
-            var directories = FileSystem.GetDirectories(drive.RootDirectory.FullName);
-
-            if (directories == null) return;
-
-            foreach(var directory in directories)
-            {
-                if(directory != null)
-                    Directories.Add(new Directory(directory));
-            }
         }
 
         public string Name { get; set; }
         public string Path { get; set; }
 
-        public List<Directory> Directories { get; set; }
+        // Lazy-load child directories to avoid recursively enumerating the entire file system
+        private List<Directory> directories;
+        public List<Directory> Directories
+        {
+            get
+            {
+                if (directories != null) return directories;
+
+                directories = new List<Directory>();
+                var dirInfos = FileSystem.GetDirectories(Path);
+                if (dirInfos == null) return directories;
+
+                foreach (var d in dirInfos)
+                {
+                    if (d != null)
+                        directories.Add(new Directory(d));
+                }
+                return directories;
+            }
+            set { directories = value; }
+        }
     }
 
     public class Directory: ViewModelBase
@@ -56,22 +63,31 @@ namespace Enhance.Models
         {
             Name = directory.Name;
             Path = directory.FullName;
-
-            Directories = new List<Directory>();
-            var directories = FileSystem.GetDirectories(directory.FullName);
-
-            if (directories == null) return;
-
-            foreach(var d in directories)
-            {
-                if(d != null)
-                    Directories.Add(new Directory(d));
-            }
         }
 
         public string Name { get; set; }
         public string Path { get; set; }
 
-        public List<Directory> Directories { get; set; }
+        // Lazy-load child directories to avoid recursively enumerating the entire file system
+        private List<Directory> directories;
+        public List<Directory> Directories
+        {
+            get
+            {
+                if (directories != null) return directories;
+
+                directories = new List<Directory>();
+                var dirInfos = FileSystem.GetDirectories(Path);
+                if (dirInfos == null) return directories;
+
+                foreach (var d in dirInfos)
+                {
+                    if (d != null)
+                        directories.Add(new Directory(d));
+                }
+                return directories;
+            }
+            set { directories = value; }
+        }
     }
 }

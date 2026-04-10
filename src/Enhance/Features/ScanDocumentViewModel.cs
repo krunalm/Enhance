@@ -1,9 +1,8 @@
 ﻿using System;
 using System.Collections.ObjectModel;
 using System.Drawing;
-using System.Drawing.Imaging;
-using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
@@ -17,6 +16,10 @@ namespace Enhance.Features
 {
     public class ScanDocumentViewModel : ViewModelBase
     {
+        [DllImport("gdi32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        static extern bool DeleteObject(IntPtr hObject);
+
         readonly IScannerService scannerService;
 
         public ScanDocumentViewModel(IScannerService scannerService)
@@ -100,13 +103,22 @@ namespace Enhance.Features
         {
             if (Image == null) return;
 
-            var bs = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-            Image.Bitmap.GetHbitmap(),
-            IntPtr.Zero,
-            Int32Rect.Empty,
-            BitmapSizeOptions.FromEmptyOptions());
+            // GetHbitmap() creates a GDI handle that must be released via DeleteObject
+            IntPtr hBitmap = Image.Bitmap.GetHbitmap();
+            try
+            {
+                var bs = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                    hBitmap,
+                    IntPtr.Zero,
+                    Int32Rect.Empty,
+                    BitmapSizeOptions.FromEmptyOptions());
 
-            Clipboard.SetImage(bs);
+                Clipboard.SetImage(bs);
+            }
+            finally
+            {
+                DeleteObject(hBitmap);
+            }
         }
 
         private void ManageImage()

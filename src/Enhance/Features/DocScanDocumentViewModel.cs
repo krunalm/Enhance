@@ -1,12 +1,9 @@
 ﻿using System;
 using System.Collections.ObjectModel;
 using System.Drawing;
-using System.Drawing.Imaging;
-using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media.Imaging;
 using Enhance.Logic.Models;
 using Enhance.Logic.Services.Interfaces;
 using Enhance.Models;
@@ -47,7 +44,6 @@ namespace Enhance.Features
 
         public ICommand ScanCommand { get; private set; }
         public ICommand PreviewCommand { get; private set; }
-        public ICommand CopyCommand { get; private set; }
         public ICommand ManageCommand { get; private set; }
 
         public Resolution Resolution { get; set; }

@@ -1,10 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
-using System.Linq;
-using System.Text;
-using System.Windows.Controls;
 using System.Windows.Input;
 using Enhance.Models;
 using Enhance.Storage;
@@ -18,13 +13,9 @@ namespace Enhance.Features
         public ManageDocumentsViewModel(EnhanceImage image)
         {
             BackHomeCommand = new DelegateCommand(NavigateBack);
+            Image = image;
 
             Directories = new Root();
-
-            //foreach(var drive in drives)
-            //{
-            //    Directories.Add(new FileInfo(drive.RootDirectory.FullName));
-            //}
         }
 
         public ICommand BackHomeCommand { get; private set; }
