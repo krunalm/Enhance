@@ -11,7 +11,6 @@
     <MSBuild Projects="./src/Enhance.sln" Properties="Configuration=$(Configuration)" />
   </Target>
 
-  <!--
   <Target Name="Test" DependsOnTargets="Compile">
 
   	<Message Text="===========Tests===========" Importance="High" />
@@ -22,6 +21,5 @@
 
     <xunit Assembly="@(TestFiles)" />
   </Target>
--->
 
 </Project>

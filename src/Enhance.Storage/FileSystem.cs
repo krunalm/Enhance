@@ -1,4 +1,5 @@
-﻿using System.Drawing;
+﻿using System;
+using System.Drawing;
 using System.IO;
 using System.Security;
 
@@ -21,6 +22,10 @@ namespace Enhance.Storage
             {
                 return null;
             }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
             catch (SecurityException)
             {
                 return null;
@@ -34,6 +39,10 @@ namespace Enhance.Storage
                 return new DirectoryInfo(path).GetFiles();
             }
             catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
             {
                 return null;
             }

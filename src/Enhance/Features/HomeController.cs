@@ -1,5 +1,4 @@
-﻿using System.Drawing;
-using Enhance.Logic.Services.Interfaces;
+﻿using Enhance.Logic.Services.Interfaces;
 using Enhance.Models;
 using Phoenix;
 using Phoenix.ActionResults;
