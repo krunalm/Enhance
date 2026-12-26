@@ -21,7 +21,7 @@ Status: `Open`, `Done`, or `Deferred` (with a reason).
 | BLD-1 | High | A clean checkout cannot restore. Restore shells out to the vendored NuGet 1.6 (2012), which predates TLS 1.2; nuget.org no longer accepts older TLS. | By inspection | Open |
 | BLD-2 | High | Projects target .NET 4.0, whose targeting pack is no longer shipped with Visual Studio. .NET 4.0 has been out of support since 2016. | By inspection | Open |
 | BLD-3 | Medium | `build.cmd` never runs the tests, although the README says it does: `build.proj` defaults to `Compile`. | By inspection | Open |
-| BLD-4 | Medium | The solution's `Any CPU` configuration silently skips the WPF app, and `x86` skips every library. | By inspection | Open |
+| BLD-4 | Medium | The solution's `Any CPU` configuration silently skips the WPF app, and `x86` skips the tests. | By inspection | Open |
 | BLD-5 | Medium | No CI, so none of the above was noticed. | By inspection | Open |
 
 ## Phase 1 - Data loss and broken features
@@ -50,7 +50,7 @@ has a known advisory in the NuGet vulnerability database.
 | ID | Sev | Finding | Evidence | Status |
 |----|-----|---------|----------|--------|
 | SEC-1 | Medium | Scanned pages can be left in `%TEMP%`: the temp file is only deleted if every step succeeds. | By inspection | Open |
-| SEC-2 | Medium | Unverifiable binaries run during the build: `NotifyPropertyWeaverMsBuildTask.dll` rewrites our assemblies, plus `NuGet.exe` and 15 xunit binaries. | By inspection | Open |
+| SEC-2 | Medium | Unverifiable binaries run during the build: `NotifyPropertyWeaverMsBuildTask.dll` rewrites our assemblies, plus `NuGet.exe` and 14 xunit binaries. | By inspection | Open |
 | SEC-3 | Low | The temp file name is created, deleted, then reused, leaving a window to substitute it. | By inspection | Open |
 | SEC-4 | Low | No package source is pinned, so restore uses whatever feeds the machine has configured. | By inspection | Open |
 
