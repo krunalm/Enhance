@@ -19,8 +19,13 @@ namespace Enhance.UI.Tests
         public ApplicationTests()
         {
             process = Process.Start(typeof(App).Assembly.Location);
-            window = WaitFor(() => AutomationElement.RootElement.FindFirst(TreeScope.Children,
-                new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)), "the main window");
+            window = WaitFor(() =>
+            {
+                if (process.HasExited)
+                    throw new InvalidOperationException("The application exited with code " + process.ExitCode);
+                process.Refresh();
+                return process.MainWindowHandle == IntPtr.Zero ? null : AutomationElement.FromHandle(process.MainWindowHandle);
+            }, "the main window");
         }
 
         public void Dispose()

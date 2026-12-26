@@ -58,6 +58,28 @@ namespace Enhance.Tests.Imaging
             });
         }
 
+        [Theory]
+        [InlineData(10)]
+        [InlineData(-10)]
+        public void Apply_StraightensSkewedPhoto(float angle)
+        {
+            var page = CreatePage(PixelFormat.Format24bppRgb);
+            using (var graphics = Graphics.FromImage(page))
+            {
+                graphics.TranslateTransform(200, 200);
+                graphics.RotateTransform(angle);
+                graphics.FillRectangle(Brushes.DarkBlue, -100, -60, 200, 120);
+            }
+
+            // Left as it is, the photo would take up 218 x 153 pixels
+            Check(page, results =>
+            {
+                var result = Assert.Single(results);
+                Assert.InRange(result.Width, 194, 208);
+                Assert.InRange(result.Height, 114, 128);
+            });
+        }
+
         [Fact]
         public void Apply_IgnoresSpecks()
         {

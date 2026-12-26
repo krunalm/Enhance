@@ -13,3 +13,6 @@ jobs:
       - uses: actions/checkout@v5
       - name: Build and test
         run: .\build.cmd Release
+      - name: Show application crashes
+        if: failure()
+        run: Get-WinEvent -MaxEvents 5 -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime', 'Application Error' } | Format-List TimeCreated, Message

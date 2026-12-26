@@ -41,6 +41,7 @@ Status: `Open`, `Done`, `Done, unconfirmed on a scanner`, or `Deferred` (with a 
 | BUG-11 | Low | `Scan(...)` dereferences null `pageSize`, `orientation`, `colorDepth` or `resolution`, and throws a COM error if the device has no items. | By inspection | Done |
 | BUG-12 | Low | `ToBitmapSource` disposes the caller's bitmap, and catches an exception type `GetHbitmap` does not throw. | By inspection | Done |
 | BUG-13 | Low | Scans lose their DPI and pixel format when copied, so a 300 dpi scan reports screen DPI. | Reproduced | Done |
+| BUG-14 | High | `CropAndStraighten` turns photos that are already straight by 90 degrees: AForge returns -90 when it finds no lines to measure. Found by the new tests. | Reproduced | Done |
 
 ## Phase 2 - Security
 

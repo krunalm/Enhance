@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -75,16 +76,24 @@ namespace Enhance.Imaging
             using (blob.Image)
             using (var blobImage = blob.Image.ToManagedImage())
             {
-                double angle;
-                using (var grayscale = CreateGrayscale(blobImage))
-                    angle = new DocumentSkewChecker().GetSkewAngle(grayscale);
-
-                using (var straightened = new RotateBilinear(-angle) { FillColor = Color.Black }.Apply(blobImage))
+                using (var straightened = new RotateBilinear(-GetSkewAngle(blobImage)) { FillColor = Color.Black }.Apply(blobImage))
                 {
                     var cropped = new ExtractBiggestBlob().Apply(straightened);
                     new Invert().ApplyInPlace(cropped);
                     return cropped;
                 }
+            }
+        }
+
+        private static double GetSkewAngle(Bitmap blobImage)
+        {
+            using (var grayscale = CreateGrayscale(blobImage))
+            {
+                var checker = new DocumentSkewChecker();
+                var angle = checker.GetSkewAngle(grayscale);
+
+                // It returns -90 when it finds no lines, as for a photo that is already straight
+                return Math.Abs(angle) <= checker.MaxSkewToDetect ? angle : 0;
             }
         }
 
