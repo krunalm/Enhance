@@ -102,7 +102,18 @@ namespace Enhance.UI.Tests
             ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
         }
 
-        private static T WaitFor<T>(Func<T> find, string description) where T : class
+        private string Describe()
+        {
+            if (process.HasExited) return "The application exited with code " + process.ExitCode;
+            if (window == null) return "There is no window";
+
+            var elements = window.FindAll(TreeScope.Subtree, Condition.TrueCondition).Cast<AutomationElement>()
+                .Select(e => string.Format("{0} '{1}' {2} enabled={3}", e.Current.ClassName, e.Current.Name,
+                                           e.Current.BoundingRectangle, e.Current.IsEnabled));
+            return "On screen:" + Environment.NewLine + string.Join(Environment.NewLine, elements);
+        }
+
+        private T WaitFor<T>(Func<T> find, string description) where T : class
         {
             for (var i = 0; i < 150; i++)
             {
@@ -110,7 +121,7 @@ namespace Enhance.UI.Tests
                 if (result != null) return result;
                 Thread.Sleep(100);
             }
-            throw new TimeoutException("Timed out waiting for " + description);
+            throw new TimeoutException("Timed out waiting for " + description + ". " + Describe());
         }
     }
 }
