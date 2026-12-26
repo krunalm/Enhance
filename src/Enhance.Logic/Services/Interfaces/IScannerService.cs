@@ -1,17 +1,20 @@
 using System.Collections.Generic;
 using System.Drawing;
 using Enhance.Logic.Models;
-using WIA;
 
 namespace Enhance.Logic.Services.Interfaces
 {
     public interface IScannerService
     {
-        IEnumerable<DeviceInfo> GetDevices();
-        IEnumerable<Scanner> GetScanners();
+        IList<Scanner> GetScanners();
 
-        Image Scan(DeviceInfo device);
-        Image Scan(DeviceInfo device, ColorDepth colorDepth, Resolution resolution);
-        Image Scan(DeviceInfo device, PageSize pageSize, ColorDepth colorDepth, Resolution resolution, Orientation orientation, bool scanSize = true);
+        /// <summary>
+        /// Scans a page, using the nearest settings that the scanner supports
+        /// </summary>
+        /// <param name="pageSize">the area to scan, or null for everything the scanner can reach</param>
+        /// <param name="orientation">how the page is placed, or null for portrait</param>
+        /// <returns>A new bitmap, which the caller must dispose</returns>
+        Bitmap Scan(Scanner scanner, ColorDepth colorDepth, Resolution resolution,
+                    PageSize pageSize = null, Orientation orientation = null);
     }
 }

@@ -1,0 +1,18 @@
+name: Build
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test
+        run: .\build.cmd Release
+      - name: Show application crashes
+        if: failure()
+        run: Get-WinEvent -MaxEvents 5 -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime', 'Application Error' } -ErrorAction SilentlyContinue | Format-List TimeCreated, Message

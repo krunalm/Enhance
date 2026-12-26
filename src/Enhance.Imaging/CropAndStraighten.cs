@@ -1,9 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Linq;
 using AForge.Imaging;
 using AForge.Imaging.Filters;
+using Image = AForge.Imaging.Image;
 
 namespace Enhance.Imaging
 {
@@ -12,60 +13,101 @@ namespace Enhance.Imaging
     /// </summary>
     public class CropAndStraighten
     {
-        public IEnumerable<Bitmap> Apply(Bitmap bitmap)
+        /// <summary>
+        /// Finds each image on a white background. Returns a copy of the whole bitmap if there are none.
+        /// </summary>
+        /// <returns>New bitmaps, which the caller must dispose</returns>
+        public IList<Bitmap> Apply(Bitmap bitmap)
         {
-            // assuming scanned background is white we need to invert for the algo to work
-            var copy = new Invert().Apply(bitmap);
-
-            copy = EnsureGrayscale(copy);
-            new Threshold { ThresholdValue = 25 }.ApplyInPlace(copy);
-            new FillHoles().ApplyInPlace(copy);
-
-            var blobCounter = new BlobCounter
+            var results = new List<Bitmap>();
+            try
             {
-                // set filtering options
-                FilterBlobs = true,
-                MinWidth = 50,
-                MinHeight = 50,
-            };
-
-            blobCounter.ProcessImage(copy);
-            var blobs = blobCounter.GetObjectsInformation();
-
-            if (blobs.Any())
-            {
-                var invertedOriginal = new Invert().Apply(bitmap);
-                foreach (var blob in blobs)
+                using (var inverted = CreateWorkingCopy(bitmap))
                 {
-                    // use inverted source to ensure correct edge colors
-                    blobCounter.ExtractBlobsImage(invertedOriginal, blob, false);
-                    var blobImage = blob.Image.ToManagedImage();
+                    // assuming scanned background is white we need to invert for the algo to work
+                    new Invert().ApplyInPlace(inverted);
 
-                    // straighten
-                    var angle = new DocumentSkewChecker().GetSkewAngle(EnsureGrayscale(blobImage));
-                    var rotationFilter = new RotateBilinear(-angle) { FillColor = Color.Black };
-                    blobImage = rotationFilter.Apply(blobImage);
+                    var blobCounter = new BlobCounter
+                    {
+                        // set filtering options
+                        FilterBlobs = true,
+                        MinWidth = 50,
+                        MinHeight = 50,
+                    };
 
-                    // crop
-                    blobImage = new ExtractBiggestBlob().Apply(blobImage);
+                    using (var mask = CreateMask(inverted))
+                        blobCounter.ProcessImage(mask);
 
-                    new Invert().ApplyInPlace(blobImage);
-                    yield return blobImage;
+                    foreach (var blob in blobCounter.GetObjectsInformation())
+                        results.Add(Extract(blobCounter, inverted, blob));
+                }
+
+                if (results.Count == 0)
+                    results.Add(Image.Clone(bitmap));
+
+                if (bitmap.HorizontalResolution > 0 && bitmap.VerticalResolution > 0)
+                {
+                    foreach (var result in results)
+                        result.SetResolution(bitmap.HorizontalResolution, bitmap.VerticalResolution);
+                }
+                return results;
+            }
+            catch
+            {
+                foreach (var result in results)
+                    result.Dispose();
+                throw;
+            }
+        }
+
+        private static Bitmap CreateMask(Bitmap inverted)
+        {
+            var mask = CreateGrayscale(inverted);
+            new Threshold { ThresholdValue = 25 }.ApplyInPlace(mask);
+            new FillHoles().ApplyInPlace(mask);
+            return mask;
+        }
+
+        private static Bitmap Extract(BlobCounter blobCounter, Bitmap inverted, Blob blob)
+        {
+            // use inverted source to ensure correct edge colors
+            blobCounter.ExtractBlobsImage(inverted, blob, false);
+
+            using (blob.Image)
+            using (var blobImage = blob.Image.ToManagedImage())
+            {
+                using (var straightened = new RotateBilinear(-GetSkewAngle(blobImage)) { FillColor = Color.Black }.Apply(blobImage))
+                {
+                    var cropped = new ExtractBiggestBlob().Apply(straightened);
+                    new Invert().ApplyInPlace(cropped);
+                    return cropped;
                 }
             }
-            else
-            {
-                yield return bitmap;
-            }
+        }
 
+        private static double GetSkewAngle(Bitmap blobImage)
+        {
+            using (var grayscale = CreateGrayscale(blobImage))
+            {
+                var checker = new DocumentSkewChecker();
+                var angle = checker.GetSkewAngle(grayscale);
+
+                // It returns -90 when it finds no lines, as for a photo that is already straight
+                return Math.Abs(angle) <= checker.MaxSkewToDetect ? angle : 0;
+            }
         }
 
         /// <summary>
-        /// Make image grayscale if it isn't already. Does not ensure you get a copy
+        /// Copies the bitmap in a format that all of the filters support: 8bpp grayscale or 24bpp
         /// </summary>
-        private static Bitmap EnsureGrayscale(Bitmap source)
+        private static Bitmap CreateWorkingCopy(Bitmap source)
         {
-            return source.PixelFormat == PixelFormat.Format8bppIndexed ? source : Grayscale.CommonAlgorithms.BT709.Apply(source);
+            return Image.IsGrayscale(source) ? Image.Clone(source) : Image.Clone(source, PixelFormat.Format24bppRgb);
+        }
+
+        private static Bitmap CreateGrayscale(Bitmap source)
+        {
+            return Image.IsGrayscale(source) ? Image.Clone(source) : Grayscale.CommonAlgorithms.BT709.Apply(source);
         }
     }
 }

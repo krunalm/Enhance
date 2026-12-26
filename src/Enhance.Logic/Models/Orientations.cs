@@ -4,8 +4,8 @@ namespace Enhance.Logic.Models
 {
     public static class Orientations
     {
-        public static Orientation Portrait = new Orientation("Portrait", 0);
-        public static Orientation Landscape = new Orientation("Landscape", 1);
+        public static readonly Orientation Portrait = new Orientation("Portrait", 0);
+        public static readonly Orientation Landscape = new Orientation("Landscape", 1);
 
         public static List<Orientation> List
         {
@@ -21,7 +21,7 @@ namespace Enhance.Logic.Models
             Direction = direction;
         }
 
-        public string Name { get; set; }
-        public int Direction { get; set; }
+        public string Name { get; private set; }
+        public int Direction { get; private set; }
     }
 }
