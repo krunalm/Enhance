@@ -13,7 +13,6 @@
     <PackageReference Include="Silverlight-Serializer" Version="2.0.0" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
@@ -21,19 +20,8 @@
     <Resource Include="Resources\Entypo-license.txt" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Enhance.Imaging\Enhance.Imaging.csproj" />
     <ProjectReference Include="..\Enhance.Logic\Enhance.Logic.csproj" />
     <ProjectReference Include="..\Enhance.Storage\Enhance.Storage.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- Resolved by tlbimp, so this needs MSBuild from Visual Studio rather than "dotnet build". -->
-    <COMReference Include="WIA">
-      <Guid>{94A0E92D-43C0-494E-AC29-FD45948A5221}</Guid>
-      <VersionMajor>1</VersionMajor>
-      <VersionMinor>0</VersionMinor>
-      <Lcid>0</Lcid>
-      <WrapperTool>tlbimp</WrapperTool>
-      <Isolated>False</Isolated>
-      <EmbedInteropTypes>True</EmbedInteropTypes>
-    </COMReference>
   </ItemGroup>
 </Project>

@@ -3,103 +3,146 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using Enhance.Logic.Dialogs;
+using System.Runtime.InteropServices;
 using Enhance.Logic.Models;
 using Enhance.Logic.Services.Interfaces;
+using Enhance.Storage;
 using WIA;
 
 namespace Enhance.Logic.Services
 {
     public class ScannerService : IScannerService
     {
-        public IEnumerable<DeviceInfo> GetDevices()
-        {
-            return new DeviceManager().DeviceInfos.Cast<DeviceInfo>().ToList();
-        }
-
-        public IEnumerable<Scanner> GetScanners()
-        {
-            return
-                GetDevices().Where(s => s.Type == WiaDeviceType.ScannerDeviceType).Select(
-                    s => new Scanner
-                             {
-                                 Name = ((dynamic)(s.Properties["Description"])).Value,
-                                 Device = s
-                             });
-        }
-
         const string wiaFormatBMP = "{B96B3CAB-0728-11D3-9D7B-0000F81EF32E}";
 
-        public Image Scan(DeviceInfo device)
+        /// <summary>
+        /// The largest scan to attempt. This is a 32-bit process, so much more than this cannot be loaded.
+        /// </summary>
+        public const long MaxScanBytes = 512L * 1024 * 1024;
+
+        public IList<Scanner> GetScanners()
         {
-            return Scan(device, PageSizes.A5, ColorDepths.Color, Resolutions.R72, Orientations.Landscape, true);
+            return GetDevices()
+                .Where(d => d.Type == WiaDeviceType.ScannerDeviceType)
+                .Select(d => new Scanner(d.DeviceID, (string)d.Properties["Description"].get_Value()))
+                .ToList();
         }
 
-        public Image Scan(DeviceInfo device, ColorDepth colorDepth, Resolution resolution)
+        public Bitmap Scan(Scanner scanner, ColorDepth colorDepth, Resolution resolution,
+                           PageSize pageSize = null, Orientation orientation = null)
         {
-            return Scan(device, null, colorDepth, resolution, null, false);
-        }
+            if (scanner == null) throw new ArgumentNullException("scanner");
+            if (colorDepth == null) throw new ArgumentNullException("colorDepth");
+            if (resolution == null) throw new ArgumentNullException("resolution");
 
-        public Image Scan(DeviceInfo device, PageSize pageSize, ColorDepth colorDepth, Resolution resolution, Orientation orientation, bool setSize = true)
-        {
+            var device = GetDevices().FirstOrDefault(d => d.DeviceID == scanner.Id);
             if (device == null)
-                throw new ArgumentException("Device must be specified");
+                throw new ScannerException(scanner.Name + " is no longer connected.");
 
-            var scanner = device.Connect();
+            var items = device.Connect().Items;
+            if (items.Count == 0)
+                throw new ScannerException(scanner.Name + " has nothing to scan from.");
 
-            var wiaCommonDialog = new WPFCommonDialog();
-            var item = scanner.Items[1];
-
-            SetupPageSize(item, pageSize, colorDepth, resolution, orientation, setSize);
-
-            var image = (ImageFile)wiaCommonDialog.ShowTransfer(item, wiaFormatBMP, false);
-
-            // Load image into memory and delete temp file to avoid file handle leaks
-            string fileName = Path.GetTempFileName();
-            File.Delete(fileName);
-            image.SaveFile(fileName);
-            image = null;
-
-            Image result;
-            using (var fileImage = Image.FromFile(fileName))
-            {
-                result = new Bitmap(fileImage);
-            }
-            File.Delete(fileName);
-            return result;
+            var item = items[1];
+            Configure(item.Properties, colorDepth, resolution, pageSize, orientation ?? Orientations.Portrait);
+            return Transfer(item);
         }
 
-        private void SetupPageSize(WIA.Item item, PageSize pageSize, ColorDepth colorDepth, Resolution resolution, Orientation orientation, bool setSize)
+        /// <summary>
+        /// The size in memory of an uncompressed bitmap
+        /// </summary>
+        public static long GetBitmapBytes(int width, int height, int bitsPerPixel)
         {
-           if (item == null)
-                return;
+            // each row is padded to a multiple of 4 bytes
+            return ((long)width * bitsPerPixel + 31) / 32 * 4 * height;
+        }
 
-            item.Properties["Horizontal Resolution"].set_Value(resolution.Value);
-            item.Properties["Vertical Resolution"].set_Value(resolution.Value);
-            item.Properties["Current Intent"].set_Value(colorDepth.Value);
-            item.Properties["Bits Per Pixel"].set_Value(colorDepth.BitsPerPixel);
+        private static IEnumerable<DeviceInfo> GetDevices()
+        {
+            return new DeviceManager().DeviceInfos.Cast<DeviceInfo>();
+        }
 
-            double hExtent = item.Properties["Horizontal Extent"].SubTypeMax;
-            double vExtent = item.Properties["Vertical Extent"].SubTypeMax;
+        private static void Configure(WIA.Properties properties, ColorDepth colorDepth, Resolution resolution,
+                                      PageSize pageSize, Orientation orientation)
+        {
+            // The intent comes first because setting it makes the driver choose its own values for the rest
+            SetNearest(properties, "Current Intent", colorDepth.Value);
+            var bitsPerPixel = SetNearest(properties, "Bits Per Pixel", colorDepth.BitsPerPixel);
+            var horizontalResolution = SetNearest(properties, "Horizontal Resolution", resolution.Value);
+            var verticalResolution = SetNearest(properties, "Vertical Resolution", resolution.Value);
 
-            if (setSize)
+            // The extents are in pixels, so their limits depend on the resolution
+            double width, height;
+            if (pageSize == null)
             {
-                if (orientation.Direction == 0)
-                {
-                    item.Properties["Horizontal Extent"].set_Value(resolution.Value * pageSize.Width);
-                    item.Properties["Vertical Extent"].set_Value(resolution.Value * pageSize.Height);
-                }
-                else
-                {
-                    item.Properties["Horizontal Extent"].set_Value(resolution.Value * pageSize.Height);
-                    item.Properties["Vertical Extent"].set_Value(resolution.Value * pageSize.Width);
-                }
+                width = properties["Horizontal Extent"].SubTypeMax;
+                height = properties["Vertical Extent"].SubTypeMax;
             }
             else
             {
-                item.Properties["Horizontal Extent"].set_Value(hExtent);
-                item.Properties["Vertical Extent"].set_Value(vExtent);
+                var isPortrait = orientation.Direction == Orientations.Portrait.Direction;
+                width = horizontalResolution * (isPortrait ? pageSize.Width : pageSize.Height);
+                height = verticalResolution * (isPortrait ? pageSize.Height : pageSize.Width);
+            }
+
+            var bytes = GetBitmapBytes(SetNearest(properties, "Horizontal Extent", width),
+                                       SetNearest(properties, "Vertical Extent", height),
+                                       bitsPerPixel);
+            if (bytes > MaxScanBytes)
+                throw new ScannerException("A scan at " + horizontalResolution + " dpi would be too large. Choose a lower resolution.");
+        }
+
+        /// <summary>
+        /// Sets a property to the closest value that the scanner supports, and returns that value
+        /// </summary>
+        private static int SetNearest(WIA.Properties properties, string name, double value)
+        {
+            // Not every scanner has every property
+            if (!properties.Exists(name)) return SupportedValues.Any().Nearest(value);
+
+            var property = properties[name];
+            if (property.IsReadOnly) return Convert.ToInt32(property.get_Value());
+
+            var nearest = GetSupportedValues(property).Nearest(value);
+            property.set_Value(nearest);
+            return nearest;
+        }
+
+        private static SupportedValues GetSupportedValues(Property property)
+        {
+            switch (property.SubType)
+            {
+                case WiaSubType.RangeSubType:
+                    return SupportedValues.Range(property.SubTypeMin, property.SubTypeMax, property.SubTypeStep);
+                case WiaSubType.ListSubType:
+                    return SupportedValues.List(property.SubTypeValues.Cast<object>().Select(Convert.ToInt32));
+                default:
+                    return SupportedValues.Any();
             }
         }
-    } 
+
+        private static Bitmap Transfer(Item item)
+        {
+            // Goes through a file because large scans are too big to also hold as a byte array.
+            // Scans can be confidential, so the file must be deleted whatever happens.
+            var fileName = Path.Combine(Path.GetTempPath(), "Enhance-" + Guid.NewGuid().ToString("N") + ".bmp");
+            try
+            {
+                var image = (ImageFile)item.Transfer(wiaFormatBMP);
+                try
+                {
+                    image.SaveFile(fileName);
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(image);
+                }
+                return FileSystem.Load(fileName);
+            }
+            finally
+            {
+                File.Delete(fileName);
+            }
+        }
+    }
 }

@@ -1,148 +1,58 @@
 ﻿using System;
-using System.Collections.ObjectModel;
-using System.Drawing;
-using System.Linq;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media.Imaging;
+using Enhance.Imaging;
 using Enhance.Logic.Models;
 using Enhance.Logic.Services.Interfaces;
-using Enhance.Models;
-using Phoenix;
 using Phoenix.Commands;
 
 namespace Enhance.Features
 {
-    public class ScanDocumentViewModel : ViewModelBase
+    public class ScanDocumentViewModel : ScannerViewModelBase
     {
-        [DllImport("gdi32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        static extern bool DeleteObject(IntPtr hObject);
-
-        readonly IScannerService scannerService;
+        private readonly DelegateCommand copyCommand;
 
         public ScanDocumentViewModel(IScannerService scannerService)
+            : base(scannerService)
         {
-            this.scannerService = scannerService;
+            copyCommand = new DelegateCommand(CopyImage, HasImage);
 
-            FetchScanners();
-            BackHomeCommand = new DelegateCommand(NavigateBack);
-            ScanCommand = new DelegateCommand(Scan);
-            PreviewCommand = new DelegateCommand(Preview);
-            CopyCommand = new DelegateCommand(CopyImage);
-            ManageCommand = new DelegateCommand(ManageImage);
-
-            SelectedScanner = Scanners.FirstOrDefault();
-
-            ColorDepthsList = new ObservableCollection<ColorDepth>(ColorDepths.List);
-            ResolutionsList = new ObservableCollection<Resolution>(Resolutions.List);
-
+            ColorDepthsList = ColorDepths.List;
             ColorDepth = ColorDepths.Color;
-            Resolution = Resolutions.R300;
         }
 
-        public ObservableCollection<Scanner> Scanners { get; set; }
+        public ICommand CopyCommand { get { return copyCommand; } }
 
-        public Scanner SelectedScanner { get; set; }
-
-        public EnhanceImage Image { get; set; }
-
-        public bool IsScanning { get; set; }
-
-        public ICommand BackHomeCommand { get; private set; }
-
-        public ICommand ScanCommand { get; private set; }
-        public ICommand PreviewCommand { get; private set; }
-        public ICommand CopyCommand { get; private set; }
-        public ICommand ManageCommand { get; private set; }
-
+        public IList<ColorDepth> ColorDepthsList { get; private set; }
         public ColorDepth ColorDepth { get; set; }
-        public ObservableCollection<ColorDepth> ColorDepthsList { get; set; }
 
-        public Resolution Resolution { get; set; }
-        public ObservableCollection<Resolution> ResolutionsList { get; set; }
-
-        private void FetchScanners()
+        protected override ColorDepth ScanColorDepth
         {
-            Scanners = new ObservableCollection<Scanner>(scannerService.GetScanners());
+            get { return ColorDepth; }
         }
 
-        private void SetImage(Image scannedImage)
+        protected override void RaiseCanExecuteChanged()
         {
-            var old = Image;
-            Image = new EnhanceImage { Bitmap = new Bitmap(scannedImage) };
-            if (old != null) old.Dispose();
-        }
-
-        public void Scan()
-        {
-            if (SelectedScanner == null || IsScanning) return;
-
-            IsScanning = true;
-            var device = SelectedScanner.Device;
-            var colorDepth = ColorDepth;
-            var resolution = Resolution;
-
-            Task.Factory.StartNew(() => scannerService.Scan(device, colorDepth, resolution))
-                .ContinueWith(task =>
-                {
-                    IsScanning = false;
-                    if (task.IsFaulted)
-                        MessageBox.Show(task.Exception.InnerException.Message);
-                    else
-                        SetImage(task.Result);
-                }, TaskScheduler.FromCurrentSynchronizationContext());
-        }
-
-        public void Preview()
-        {
-            if (SelectedScanner == null || IsScanning) return;
-
-            IsScanning = true;
-            var device = SelectedScanner.Device;
-            var colorDepth = ColorDepth;
-
-            Task.Factory.StartNew(() => scannerService.Scan(device, colorDepth, Resolutions.R50))
-                .ContinueWith(task =>
-                {
-                    IsScanning = false;
-                    if (task.IsFaulted)
-                        MessageBox.Show(task.Exception.InnerException.Message);
-                    else
-                        SetImage(task.Result);
-                }, TaskScheduler.FromCurrentSynchronizationContext());
+            base.RaiseCanExecuteChanged();
+            copyCommand.RaiseCanExecuteChanged();
         }
 
         private void CopyImage()
         {
-            if (Image == null) return;
+            if (!HasImage()) return;
 
-            // GetHbitmap() creates a GDI handle that must be released via DeleteObject
-            IntPtr hBitmap = Image.Bitmap.GetHbitmap();
             try
             {
-                var bs = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
-                    hBitmap,
-                    IntPtr.Zero,
-                    Int32Rect.Empty,
-                    BitmapSizeOptions.FromEmptyOptions());
-
-                Clipboard.SetImage(bs);
+                Clipboard.SetImage(Image.Bitmap.ToBitmapSource());
+                StatusMessage = null;
             }
-            finally
+            catch (Exception ex) when (ex is ExternalException || ex is ImagingException || ex is OutOfMemoryException)
             {
-                DeleteObject(hBitmap);
+                // Most often because another program is using the clipboard
+                StatusMessage = "Could not copy the image: " + ex.Message;
             }
         }
-
-        private void ManageImage()
-        {
-            if (Image == null) return;
-
-            Controller<HomeController>().InvokeAction(c => c.ManageDocuments(Image));
-        }
-
     }
 }

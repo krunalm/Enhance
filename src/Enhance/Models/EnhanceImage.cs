@@ -1,66 +1,49 @@
 ﻿using System;
 using System.Drawing;
-using System.Drawing.Imaging;
-using System.IO;
 using System.Windows.Media.Imaging;
-using Phoenix;
+using Enhance.Imaging;
 
 namespace Enhance.Models
 {
-    public class EnhanceImage : ViewModelBase, IDisposable
+    /// <summary>
+    /// A scanned image, along with a smaller version of it to show on screen
+    /// </summary>
+    public class EnhanceImage : IDisposable
     {
-        private Bitmap bitmap;
-        private bool disposed;
+        // Enough to fill a large display. Full-size scans are slow to draw and use a lot of memory.
+        private const int MaxPreviewDimension = 2400;
 
-        public Bitmap Bitmap
+        /// <summary>
+        /// Takes ownership of the bitmap. This is slow for large scans, so avoid calling it on the UI thread.
+        /// </summary>
+        public EnhanceImage(Bitmap bitmap)
         {
-            get { return bitmap; }
-            set
+            Bitmap = bitmap;
+            try
             {
-                if (bitmap != null && bitmap != value)
-                    bitmap.Dispose();
-                bitmap = value;
+                using (var preview = bitmap.CreatePreview(MaxPreviewDimension))
+                    Image = preview.ToBitmapSource();
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
             }
         }
 
-        public BitmapImage Image { get { return ConvertImageToBitmapImage(Bitmap); } }
+        /// <summary>
+        /// The full-size scan. Not usable once this has been disposed.
+        /// </summary>
+        public Bitmap Bitmap { get; private set; }
 
-        public string Filename { get; set; }
-
-        private BitmapImage ConvertImageToBitmapImage(Image source)
-        {
-            if (source == null) return null;
-
-            var bitmapImage = new BitmapImage();
-            using (var ms = new MemoryStream())
-            {
-                source.Save(ms, ImageFormat.Bmp);
-                ms.Position = 0;
-
-                bitmapImage.BeginInit();
-                bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
-                bitmapImage.StreamSource = ms;
-                bitmapImage.EndInit();
-            }
-
-            return bitmapImage;
-        }
+        /// <summary>
+        /// The version to show on screen, which stays usable after this has been disposed
+        /// </summary>
+        public BitmapSource Image { get; private set; }
 
         public void Dispose()
         {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected virtual void Dispose(bool disposing)
-        {
-            if (disposed) return;
-            if (disposing && bitmap != null)
-            {
-                bitmap.Dispose();
-                bitmap = null;
-            }
-            disposed = true;
+            Bitmap.Dispose();
         }
     }
 }

@@ -5,7 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:Transitions="clr-namespace:Phoenix.Frames.Transitions;assembly=Phoenix"
              xmlns:Features="clr-namespace:Enhance.Features"
-             xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity" mc:Ignorable="d"
+             mc:Ignorable="d"
              d:DesignHeight="300"
              d:DesignWidth="300"
              d:DataContext="{d:DesignInstance Features:ManageDocumentsViewModel}">
@@ -51,7 +51,15 @@
             <Grid.RowDefinitions>
                 <RowDefinition />
             </Grid.RowDefinitions>
-            <TreeView Grid.Row="0" ItemsSource="{Binding Directories}" Foreground="White" />
+            <TreeView Grid.Row="0" x:Name="Folders" ItemsSource="{Binding Drives}" Background="Transparent" BorderThickness="0"
+                      VirtualizingStackPanel.IsVirtualizing="True">
+                <TreeView.ItemTemplate>
+                    <!-- Asynchronous because listing a directory can be slow -->
+                    <HierarchicalDataTemplate ItemsSource="{Binding Folders, IsAsync=True}">
+                        <TextBlock Text="{Binding Name}" Foreground="White" />
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
         </Grid>
 
         <Image Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Source="{Binding Image.Image}" Stretch="Uniform" />

@@ -1,0 +1,110 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows.Automation;
+using Xunit;
+
+namespace Enhance.UI.Tests
+{
+    /// <summary>
+    /// Drives the real application, to check that the screens open and are bound correctly
+    /// </summary>
+    public class ApplicationTests : IDisposable
+    {
+        private readonly Process process;
+        private readonly AutomationElement window;
+
+        public ApplicationTests()
+        {
+            process = Process.Start(typeof(App).Assembly.Location);
+            window = WaitFor(() => AutomationElement.RootElement.FindFirst(TreeScope.Children,
+                new PropertyCondition(AutomationElement.ProcessIdProperty, process.Id)), "the main window");
+        }
+
+        public void Dispose()
+        {
+            if (!process.HasExited)
+            {
+                process.Kill();
+                process.WaitForExit();
+            }
+            process.Dispose();
+        }
+
+        [Fact]
+        public void ManageDocuments_ListsDrivesAndTheirFolders()
+        {
+            OpenScreen(2);
+
+            var systemDrive = Path.GetPathRoot(Environment.SystemDirectory);
+            var drive = WaitFor(() => FindTreeItem(systemDrive), "the system drive");
+            WaitFor(() => IsExpandable(drive) ? drive : null, "the folders to load");
+            ((ExpandCollapsePattern)drive.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+
+            WaitFor(() => FindTreeItem("Windows"), "the Windows folder");
+        }
+
+        [Fact]
+        public void ScanScreens_OpenAndGoBack()
+        {
+            // Whether there is a scanner depends on the computer, but the screens must open regardless
+            foreach (var tile in new[] { 0, 1 })
+            {
+                OpenScreen(tile);
+                var back = WaitFor(() => Find(AutomationElement.AutomationIdProperty, "BackHomeButton"), "the back button");
+                Assert.NotNull(WaitFor(() => Find(AutomationElement.AutomationIdProperty, "Scan"), "the scan button"));
+                Invoke(back);
+                WaitFor(() => Find(AutomationElement.AutomationIdProperty, "BackHomeButton") == null ? window : null, "the home screen");
+            }
+        }
+
+        private void OpenScreen(int tile)
+        {
+            var tiles = WaitFor(() =>
+            {
+                var buttons = window.FindAll(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.ClassNameProperty, "Button")).Cast<AutomationElement>()
+                    .Where(b => b.Current.BoundingRectangle.Width > 150).OrderBy(b => b.Current.BoundingRectangle.X).ToList();
+                return buttons.Count == 3 && buttons.All(b => b.Current.IsEnabled) ? buttons : null;
+            }, "the home screen tiles");
+            Invoke(tiles[tile]);
+        }
+
+        private AutomationElement Find(AutomationProperty property, object value)
+        {
+            return window.FindFirst(TreeScope.Descendants, new PropertyCondition(property, value));
+        }
+
+        private AutomationElement FindTreeItem(string name)
+        {
+            var text = window.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.NameProperty, name),
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)));
+            return text == null ? null : TreeWalker.ControlViewWalker.GetParent(text);
+        }
+
+        private static bool IsExpandable(AutomationElement item)
+        {
+            return ((ExpandCollapsePattern)item.GetCurrentPattern(ExpandCollapsePattern.Pattern))
+                .Current.ExpandCollapseState != ExpandCollapseState.LeafNode;
+        }
+
+        private static void Invoke(AutomationElement button)
+        {
+            ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        }
+
+        private static T WaitFor<T>(Func<T> find, string description) where T : class
+        {
+            for (var i = 0; i < 150; i++)
+            {
+                var result = find();
+                if (result != null) return result;
+                Thread.Sleep(100);
+            }
+            throw new TimeoutException("Timed out waiting for " + description);
+        }
+    }
+}

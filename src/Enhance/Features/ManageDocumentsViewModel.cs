@@ -1,5 +1,4 @@
-﻿using System.Collections.ObjectModel;
-using System.IO;
+﻿using System.Collections.Generic;
 using System.Windows.Input;
 using Enhance.Models;
 using Phoenix;
@@ -13,17 +12,16 @@ namespace Enhance.Features
         {
             BackHomeCommand = new DelegateCommand(NavigateBack);
             Image = image;
-
-            Directories = new Root();
+            Drives = Folder.GetDrives();
         }
 
         public ICommand BackHomeCommand { get; private set; }
 
-        public Root Directories { get; set; }
+        public IList<Folder> Drives { get; private set; }
 
-        public ObservableCollection<FileInfo> Files { get; set; }
-        public FileInfo SelectedFile { get; set; }
-
-        public EnhanceImage Image { get; set; }
+        /// <summary>
+        /// The image to manage, if any. It belongs to the screen that scanned it.
+        /// </summary>
+        public EnhanceImage Image { get; private set; }
     }
 }

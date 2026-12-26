@@ -18,5 +18,5 @@ if not defined msbuild (
 "%msbuild%" src\Enhance.sln -restore -m -nr:false -v:minimal "-p:Configuration=%config%"
 if errorlevel 1 exit /b 1
 
-dotnet test src\Enhance.Tests\Enhance.Tests.csproj --no-build -c "%config%"
+dotnet test src\Enhance.sln --no-build -c "%config%"
 if errorlevel 1 exit /b 1

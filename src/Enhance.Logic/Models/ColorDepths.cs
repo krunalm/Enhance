@@ -4,9 +4,9 @@ namespace Enhance.Logic.Models
 {
     public static class ColorDepths
     {
-        public static ColorDepth BlackAndWhite = new ColorDepth("Black and White", 4, 1);
-        public static ColorDepth Greyscale = new ColorDepth("Greyscale", 2, 8);
-        public static ColorDepth Color = new ColorDepth("Color", 1, 24);
+        public static readonly ColorDepth BlackAndWhite = new ColorDepth("Black and White", 4, 1);
+        public static readonly ColorDepth Greyscale = new ColorDepth("Greyscale", 2, 8);
+        public static readonly ColorDepth Color = new ColorDepth("Color", 1, 24);
 
         public static List<ColorDepth> List
         {
@@ -23,8 +23,8 @@ namespace Enhance.Logic.Models
             BitsPerPixel = bpp;
         }
 
-        public string Name { get; set; }
-        public int Value { get; set; }
-        public int BitsPerPixel { get; set; }
+        public string Name { get; private set; }
+        public int Value { get; private set; }
+        public int BitsPerPixel { get; private set; }
     }
 }

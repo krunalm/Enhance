@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Enhance.Storage\Enhance.Storage.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Resolved by tlbimp, so this needs MSBuild from Visual Studio rather than "dotnet build". -->

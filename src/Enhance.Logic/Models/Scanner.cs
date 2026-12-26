@@ -1,13 +1,17 @@
-﻿using System.ComponentModel;
-using WIA;
-
-namespace Enhance.Logic.Models
+﻿namespace Enhance.Logic.Models
 {
-    public class Scanner: INotifyPropertyChanged
+    public class Scanner
     {
-        public string Name { get; set; }
-        public DeviceInfo Device { get; set; }
+        public Scanner(string id, string name)
+        {
+            Id = id;
+            Name = name;
+        }
 
-        public event PropertyChangedEventHandler PropertyChanged;
+        /// <summary>
+        /// The WIA device ID
+        /// </summary>
+        public string Id { get; private set; }
+        public string Name { get; private set; }
     }
 }
