@@ -18,7 +18,8 @@ namespace Enhance.UI.Tests
 
         public ApplicationTests()
         {
-            process = Process.Start(typeof(App).Assembly.Location);
+            // Not the location of the assembly, which is a copy that the test runner made of that file alone
+            process = Process.Start(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Enhance.exe"));
             window = WaitFor(() =>
             {
                 if (process.HasExited)
