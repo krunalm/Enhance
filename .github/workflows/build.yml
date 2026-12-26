@@ -15,4 +15,4 @@ jobs:
         run: .\build.cmd Release
       - name: Show application crashes
         if: failure()
-        run: Get-WinEvent -MaxEvents 5 -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime', 'Application Error' } | Format-List TimeCreated, Message
+        run: Get-WinEvent -MaxEvents 5 -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime', 'Application Error' } -ErrorAction SilentlyContinue | Format-List TimeCreated, Message

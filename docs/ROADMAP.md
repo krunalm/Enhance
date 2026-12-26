@@ -86,6 +86,9 @@ Memory figures are calculated for an A4 colour page. The app is a 32-bit process
 Every push builds the solution and runs all tests on Windows (`.github/workflows/build.yml`). That
 includes starting the real application and opening each screen.
 
+The application tests also caught a hang introduced by the move to .NET 4.8 (BLD-2): on a slow start the
+app stayed on "Loading...". `App.xaml.cs` explains the cause and the compatibility setting that prevents it.
+
 What this does **not** cover, because no scanner was available:
 
 - An actual scan. Before releasing, scan with a real device in each colour mode, use Preview, and try
