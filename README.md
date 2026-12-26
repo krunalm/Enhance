@@ -1,19 +1,28 @@
 ## Enhance - a WPF Metro-styled Scan Application
 
-A small application that replaces the base dialogs from Windows 7 with metro/WPF styled ones, some basic image manipulation and document management.
+A small application that replaces the base Windows scanning dialogs with metro/WPF styled ones, some basic image manipulation and document management.
+
+### Requirements
+
+ * Windows 7 SP1 or later, with .NET Framework 4.8
+ * To build: Visual Studio 2022 or later (or its Build Tools) with the .NET desktop workload, which includes the .NET SDK
+
+`dotnet build` does not work, because the scanner support uses a COM library (WIA) that only the MSBuild in Visual Studio can import.
 
 ### Getting started
 
-**Getting started with Git and GitHub**
+Clone the repository and run `.\build.cmd` to compile the code and run all the tests. Use `.\build.cmd Release` for a release build.
 
- * [Setting up Git for Windows and connecting to GitHub](http://help.github.com/win-set-up-git/)
- * [Forking a GitHub repository](http://help.github.com/fork-a-repo/)
- * [The simple gude to GIT guide](http://rogerdudler.github.com/git-guide/)
+The tests in `Enhance.UI.Tests` open the application and click through it, so leave the mouse and keyboard alone while they run. No scanner is needed.
 
-Once you're familiar with Git and GitHub, clone the repository and run the ```.\build.cmd``` script to compile the code and run all the unit tests. You can use this script to test your changes quickly.
+### Projects
 
-### Discussing ideas 
+| Project | Contents |
+|---------|----------|
+| `Enhance` | The WPF application |
+| `Enhance.Logic` | Talking to scanners through WIA |
+| `Enhance.Imaging` | Image adjustments, cropping and straightening |
+| `Enhance.Storage` | Loading, saving and listing files |
+| `Enhance.Tests`, `Enhance.UI.Tests` | Tests |
 
-* Some links available on the [blog](http://code52.org)
-* [Trello Board](https://trello.com/board/enhance/4f24963edbbed1ab5a11c5ad) - add ideas, or claim an idea and start working on it!
-* [JabbR Chatroom](http://jabbr.net/#/rooms/code52) - discuss things in real-time with people all over the world!
+Known issues and planned work are in [docs/ROADMAP.md](docs/ROADMAP.md).
